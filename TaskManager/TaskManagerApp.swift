@@ -1,32 +1,27 @@
-//
-//  TaskManagerApp.swift
-//  TaskManager
-//
-//  Created by Paul Leo on 16/08/2026.
-//
-
 import SwiftUI
 import SwiftData
 
 @main
 struct TaskManagerApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+    private let modelContainer: ModelContainer
+    private let taskStore: TaskStore
 
+    init() {
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            modelContainer = try ModelContainer(for: Task.self)
+            // The @ModelActor-generated initializer creates the store's own
+            // ModelContext, confined to the actor. Every read and write in
+            // the app flows through it via await/async.
+            taskStore = TaskStore(modelContainer: modelContainer)
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
-    }()
+    }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            TaskListView(store: taskStore)
         }
-        .modelContainer(sharedModelContainer)
+        .modelContainer(modelContainer)
     }
 }
