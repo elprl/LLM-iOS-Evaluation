@@ -1,43 +1,38 @@
-//
-//  TaskManagerUITests.swift
-//  TaskManagerUITests
-//
-//  Created by Paul Leo on 16/08/2026.
-//
-
 import XCTest
 
 final class TaskManagerUITests: XCTestCase {
-
     override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-
-        // In UI tests it is usually best to stop immediately when a failure occurs.
         continueAfterFailure = false
-
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
-    }
-
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
     }
 
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    func testAddToggleAndDeleteTask() throws {
         let app = XCUIApplication()
+        app.launchArguments.append("-ui-testing")
         app.launch()
 
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
-    }
+        let titleField = app.textFields["New task title"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        titleField.tap()
+        titleField.typeText("Buy milk")
 
-    @MainActor
-    func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
-        measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
+        app.buttons["Add task"].tap()
+
+        if app.keyboards.buttons["Done"].waitForExistence(timeout: 1) {
+            app.keyboards.buttons["Done"].tap()
         }
+
+        let taskButton = app.buttons["Buy milk"]
+        XCTAssertTrue(taskButton.waitForExistence(timeout: 5))
+        XCTAssertEqual(taskButton.value as? String, "Not completed")
+
+        taskButton.tap()
+        let completed = NSPredicate(format: "value == %@", "Completed")
+        expectation(for: completed, evaluatedWith: taskButton)
+        waitForExpectations(timeout: 5)
+
+        taskButton.swipeLeft()
+        app.buttons["Delete"].tap()
+        XCTAssertFalse(taskButton.waitForExistence(timeout: 2))
     }
 }

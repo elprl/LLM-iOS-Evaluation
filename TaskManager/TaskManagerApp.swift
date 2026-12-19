@@ -1,32 +1,23 @@
-//
-//  TaskManagerApp.swift
-//  TaskManager
-//
-//  Created by Paul Leo on 16/08/2026.
-//
-
-import SwiftUI
 import SwiftData
+import SwiftUI
 
 @main
 struct TaskManagerApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+    private let modelContainer: ModelContainer
 
+    init() {
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            let isUITesting = ProcessInfo.processInfo.arguments.contains("-ui-testing")
+            let configuration = ModelConfiguration(isStoredInMemoryOnly: isUITesting)
+            modelContainer = try ModelContainer(for: TaskRecord.self, configurations: configuration)
         } catch {
-            fatalError("Could not create ModelContainer: \(error)")
+            fatalError("Failed to create ModelContainer: \(error)")
         }
-    }()
+    }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            TaskListView(modelContainer: modelContainer)
         }
-        .modelContainer(sharedModelContainer)
     }
 }
