@@ -1,61 +1,44 @@
-//
-//  ContentView.swift
-//  TaskManager
-//
-//  Created by Paul Leo on 16/08/2026.
-//
-
 import SwiftUI
-import SwiftData
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @State private var viewModel = TaskListViewModel()
+    @State private var retryCount = 0
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
+        NavigationStack {
+            Group {
+                switch viewModel.state {
+                case .loading:
+                    ProgressView("Loading tasks…")
+                case .loaded(let tasks) where tasks.isEmpty:
+                    ContentUnavailableView("No tasks", systemImage: "checklist")
+                case .loaded(let tasks):
+                    List(tasks) { task in
+                        Label {
+                            Text(task.title)
+                        } icon: {
+                            Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(task.isCompleted ? Color.green : Color.secondary)
+                        }
+                        .accessibilityValue(task.isCompleted ? "Completed" : "Incomplete")
+                    }
+                    .refreshable { await viewModel.load() }
+                case .failed(let message):
+                    ContentUnavailableView {
+                        Label("Couldn’t load tasks", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(message)
+                    } actions: {
+                        Button("Try Again") { retryCount += 1 }
                     }
                 }
-                .onDelete(perform: deleteItems)
             }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
-            }
-        } detail: {
-            Text("Select an item")
-        }
-    }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
+            .navigationTitle("Tasks")
+            .task(id: retryCount) { await viewModel.load() }
         }
     }
 }
 
 #Preview {
     ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
 }
